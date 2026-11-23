@@ -82,7 +82,7 @@ Other things added in the makeover:
 - **Database:** `supabase/schema.sql`, applied 17 Nov 2026 to project `boardcraft` (ref cnyyzezfpigacidbluoy, London) as migration `classroom_mode_init`; re-runnable. Helpers are in the unexposed `private` schema; only `public.join_class` is callable from the browser (signed-in only). Tables `profiles`, `classes`, `class_members`, `game_results` (whole finished `GameState` as jsonb so the debrief rebuilds exactly). Row-level security does the access control: own rows, plus a lecturer sees members and results of classes they created. Students join only via `join_class(code)`.
 - **Pages:** `/account`, `/join/[code]`, `/class/[id]` (lecturer), `/result/[id]` (renders `DebriefReport` from the saved state), `/privacy` (UK GDPR notice).
 - **Saving:** `components/account/SaveToAccount` on the year-end screen saves once when signed in (to the active class from `localStorage['boardcraft_active_class']`); signed out it keeps the year in `boardcraft_pending_result` and `/account` saves it after sign-in. Demo links never save.
-- Free Supabase projects pause after a week with no activity; unpause from the dashboard.
+- Free Supabase projects pause after a week with no database activity. `.github/workflows/supabase-keepalive.yml` calls `public.keepalive()` twice a day to prevent it; if a run fails, check the project is not already paused (resume from the dashboard).
 
 ## Current state (June 2026)
 
