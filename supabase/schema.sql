@@ -197,7 +197,7 @@ create policy "delete own results" on public.game_results
   using (user_id = (select auth.uid()));
 
 -- ── Keep-alive ping (added 23 Nov 2026) ───────────────────────────────────
--- Called twice a day by .github/workflows/supabase-keepalive.yml so the free
+-- Called every 4 hours by .github/workflows/supabase-keepalive.yml so the free
 -- project never counts as idle. Reads no table; security invoker.
 create or replace function public.keepalive()
 returns timestamptz language sql stable security invoker set search_path = '' as $$ select now(); $$;
