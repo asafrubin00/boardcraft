@@ -1,9 +1,9 @@
 # Keeps the free Supabase project (accounts + classroom mode) from being
 # paused for inactivity. Supabase pauses free projects after a week without
 # database activity; "a few user requests to the database each day" is enough.
-# Each run calls public.keepalive() (server time only) and also reads two
-# RLS-protected tables through the REST API, so it registers as ordinary
-# user queries. With the publishable key, RLS returns no rows.
+# Each run calls public.keepalive(), which returns only the server time.
+# (Direct table reads with the publishable key get 401: anon has no table
+# grants by design, so they were dropped.)
 # The URL and publishable key are public by design (they ship in the app).
 name: Supabase keep-alive
 
@@ -11,7 +11,7 @@ on:
   schedule:
     # Every 4 hours. GitHub skips some scheduled runs under load (twice a day
     # was landing about once a day), and Supabase still flagged the project
-    # as idle on 23 Nov and 15 Dec 2026, so ping more often and hit real tables.
+    # as idle on 23 Nov and 15 Dec 2026, so ping more often.
     - cron: '17 */4 * * *'
   workflow_dispatch:           # "Run workflow" button for a manual check
 
@@ -37,8 +37,3 @@ jobs:
             echo "::error::Supabase did not answer. If the project is already paused, resume it from the dashboard."
             exit 1
           fi
-          for table in classes game_results; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "$SUPABASE_URL/rest/v1/$table?select=id&limit=1" \
-              -H "apikey: $SUPABASE_KEY")
-            echo "GET $table: HTTP $code"
-          done
