@@ -1,13 +1,18 @@
 # Keeps the free Supabase project (accounts + classroom mode) from being
 # paused for inactivity. Supabase pauses free projects after a week without
 # database activity; "a few user requests to the database each day" is enough.
-# public.keepalive() reads no table and returns only the server time.
+# Each run calls public.keepalive() (server time only) and also reads two
+# RLS-protected tables through the REST API, so it registers as ordinary
+# user queries. With the publishable key, RLS returns no rows.
 # The URL and publishable key are public by design (they ship in the app).
 name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: '17 6,18 * * *'   # twice a day, 06:17 and 18:17 UTC
+    # Every 4 hours. GitHub skips some scheduled runs under load (twice a day
+    # was landing about once a day), and Supabase still flagged the project
+    # as idle on 23 Nov and 15 Dec 2026, so ping more often and hit real tables.
+    - cron: '17 */4 * * *'
   workflow_dispatch:           # "Run workflow" button for a manual check
 
 jobs:
@@ -20,12 +25,20 @@ jobs:
           SUPABASE_URL: https://cnyyzezfpigacidbluoy.supabase.co
           SUPABASE_KEY: sb_publishable_1vUuZ-I-g7eeLNVAQk-iYQ_N-wDOm2P
         run: |
+          ok=0
           for attempt in 1 2 3; do
             code=$(curl -s -o /tmp/out -w '%{http_code}' -X POST "$SUPABASE_URL/rest/v1/rpc/keepalive" \
               -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}')
-            echo "Attempt $attempt: HTTP $code $(cat /tmp/out)"
-            [ "$code" = "200" ] && exit 0
+            echo "Attempt $attempt: rpc/keepalive HTTP $code $(cat /tmp/out)"
+            if [ "$code" = "200" ]; then ok=1; break; fi
             sleep 20
           done
-          echo "::error::Supabase did not answer. If the project is already paused, resume it from the dashboard."
-          exit 1
+          if [ "$ok" != "1" ]; then
+            echo "::error::Supabase did not answer. If the project is already paused, resume it from the dashboard."
+            exit 1
+          fi
+          for table in classes game_results; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SUPABASE_URL/rest/v1/$table?select=id&limit=1" \
+              -H "apikey: $SUPABASE_KEY")
+            echo "GET $table: HTTP $code"
+          done
